@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Планировщик цели</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f6f5f3;
+      --ink: #23201c;
+      --muted: #6b665e;
+      --accent: #2e6b4f;
+      --short: #b3402c;
+      --track: #d8d4ce;
+      --inset: #efede9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    [hidden] { display: none !important; }
+    main { max-width: 792px; margin: 0 auto; padding: 32px 16px; }
+    .card {
+      padding: 20px;
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 2px 12px rgba(30,28,25,0.08);
+    }
+    .scene {
+      display: grid;
+      place-items: center;
+      height: 60px;
+      background: var(--inset);
+      border-radius: 10px 10px 0 0;
+    }
+    .scene svg { width: min(100%, 460px); height: 60px; }
+    h1 { margin: 18px 0 20px; font-size: 30px; line-height: 1.15; letter-spacing: -.035em; }
+    h2 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
+    form, fieldset, dl, dd, p { margin: 0; }
+    fieldset { min-width: 0; padding: 0; border: 0; }
+    legend { margin-bottom: 8px; padding: 0; }
+    legend, .field-label { font-size: 14px; font-weight: 650; }
+    .resource { margin-bottom: 18px; }
+    .segments {
+      display: inline-grid;
+      grid-template-columns: repeat(3, 1fr);
+      max-width: 100%;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--inset);
+    }
+    .segments label { position: relative; cursor: pointer; }
+    .segments input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      clip-path: inset(50%);
+    }
+    .segments span { display: block; padding: 5px 9px; border-radius: 6px; text-align: center; font-size: 14px; }
+    .segments input:checked + span { background: var(--accent); color: #ffffff; }
+    :focus-visible, .segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .field-label { display: flex; align-items: center; gap: 8px; min-height: 20px; margin-bottom: 6px; }
+    .field-label svg { flex: 0 0 20px; color: var(--muted); }
+    .field:hover svg, .misses:hover svg { color: var(--accent); }
+    .control {
+      min-width: 0;
+      width: 100%;
+      height: 44px;
+      padding: 0 10px;
+      border: 1px solid var(--track);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--ink);
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+    .quantity { position: relative; min-width: 0; flex: 1; }
+    .quantity input { padding-right: 34px; }
+    .unit { position: absolute; top: 50%; right: 11px; transform: translateY(-50%); pointer-events: none; }
+    input[type="number"] { appearance: textfield; }
+    input[type="number"]::-webkit-inner-spin-button { appearance: none; }
+    .rate-controls { display: flex; gap: 6px; }
+    .rate-controls select { width: auto; max-width: 48%; padding: 0 5px; font-size: 14px; }
+    .small, .unit, dt { color: var(--muted); font-size: 13px; }
+    .note { min-height: 19px; margin-top: 3px; }
+    .misses {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 16px;
+      padding: 14px 0;
+      border-top: 1px solid var(--inset);
+    }
+    .misses .field-label { margin: 0; }
+    #missed-value { margin-left: auto; padding-left: 4px; white-space: nowrap; }
+    input[type="range"] {
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 22px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: var(--track); }
+    input[type="range"]::-moz-range-track { height: 6px; border-radius: 99px; background: var(--track); }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      margin-top: -8px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.15); }
+    input[type="range"]:active::-moz-range-thumb { transform: scale(1.15); }
+    button {
+      min-height: 44px;
+      padding: 8px 18px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #ffffff;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .result { margin-top: 16px; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .metrics div { padding: 9px 10px; background: var(--background); border-radius: 8px; }
+    dd { font-size: 22px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .result { --result-color: var(--accent); }
+    .result[data-state="short"], .result[data-state="expired"] { --result-color: var(--short); }
+    .status, #gap { color: var(--result-color); }
+    .status { margin-top: 10px; font-weight: 650; }
+    .status.shift { animation: shift 0.35s ease-out; }
+    @keyframes shift {
+      0% { opacity: 0; transform: translateY(4px); }
+      100% { opacity: 1; transform: none; }
+    }
+    #recommendation { margin-top: 3px; }
+    .progress { margin-top: 14px; }
+    .weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(13px, 1fr)); gap: 4px; }
+    .week { height: 9px; overflow: hidden; border-radius: 2px; background: var(--track); }
+    .week div {
+      width: 0;
+      height: 100%;
+      background: var(--result-color);
+      transition: width 0.4s ease-out;
+    }
+    .week.done div { width: 100%; }
+    @starting-style { .week.done div { width: 0; } }
+    #progress-text { margin-top: 6px; }
+    @media (width < 600px) {
+      .fields, .misses { grid-template-columns: minmax(0, 1fr); }
+      .misses input { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card" aria-labelledby="title">
+      <div class="scene" aria-hidden="true">
+        <svg viewBox="0 0 460 60" fill="none">
+          <path d="M38 43V18h27l-6 7 6 7H38" stroke="#2e6b4f" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M38 18h27l-6 7 6 7H38z" fill="#2e6b4f"/>
+          <g fill="#6b665e">
+            <circle cx="113" cy="30" r="2"/><circle cx="148" cy="30" r="2"/>
+            <circle cx="183" cy="30" r="2"/><circle cx="218" cy="30" r="2"/>
+            <circle cx="253" cy="30" r="2"/><circle cx="288" cy="30" r="2"/>
+          </g>
+          <g stroke="#6b665e" stroke-width="1.5">
+            <rect x="333" y="25" width="25" height="10" rx="2"/>
+            <rect x="366" y="25" width="25" height="10" rx="2"/>
+            <rect x="399" y="25" width="25" height="10" rx="2"/>
+          </g>
+        </svg>
+      </div>
+      <h1 id="title">Планировщик цели</h1>
+      <form id="planner" novalidate>
+        <fieldset class="resource">
+          <legend>Тип ресурса</legend>
+          <div class="segments">
+            <label><input type="radio" name="resource" value="money" checked><span>Деньги</span></label>
+            <label><input type="radio" name="resource" value="time"><span>Время</span></label>
+            <label><input type="radio" name="resource" value="units"><span>Единицы</span></label>
+          </div>
+        </fieldset>
+        <div class="fields">
+          <div class="field">
+            <label class="field-label" for="goal">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V3h11l-2.5 3.5L15 10H4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Цель
+            </label>
+            <input class="control" id="goal" type="text" value="Подушка на 3 месяца" placeholder="Название цели">
+          </div>
+          <div class="field">
+            <label class="field-label" for="date">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M6 2.5v3m8-3v3M6 8h8m-8 3h8m-8 3h5"/></g></svg>
+              К какому числу
+            </label>
+            <input class="control" id="date" type="date" aria-describedby="date-note">
+            <p class="small note" id="date-note"></p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="target">Сколько нужно всего</label>
+            <div class="quantity">
+              <input class="control" id="target" type="number" inputmode="decimal" min="0" step="any" value="170000" aria-describedby="target-unit target-note">
+              <span class="unit" id="target-unit"></span>
+            </div>
+            <p class="small note" id="target-note"></p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="existing">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 3h10a1 1 0 0 1 0 2h-.4v1l1.4 1.5V15a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.5L5.4 6V5H5a1 1 0 0 1 0-2Zm.7 5.1 1.2-1.3V5h6.2v1.8l1.2 1.3v2.4H5.7V8.1Z"/></svg>
+              Есть сейчас
+            </label>
+            <div class="quantity">
+              <input class="control" id="existing" type="number" inputmode="decimal" min="0" step="any" value="40000" aria-describedby="existing-unit existing-note">
+              <span class="unit" id="existing-unit"></span>
+            </div>
+            <p class="small note" id="existing-note"></p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="rate">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-.8 3.5h1.6v4.1l2.7 1.7-.8 1.35L9.2 10.5v-5Z"/></svg>
+              Норма в неделю
+            </label>
+            <div class="rate-controls">
+              <div class="quantity">
+                <input class="control" id="rate" type="number" inputmode="decimal" min="0" step="any" value="5000" aria-describedby="rate-unit rate-note">
+                <span class="unit" id="rate-unit"></span>
+              </div>
+              <select class="control" id="period" aria-label="Период нормы">
+                <option value="0">в неделю</option>
+                <option value="1">в месяц</option>
+              </select>
+            </div>
+            <p class="small note" id="rate-note"></p>
+          </div>
+        </div>
+        <div class="misses">
+          <label class="field-label" for="missed">
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 11.8 6.4 7l3.2 4 4-6 4.4 3.6-1.2 1.5L14 7.8l-4.3 6.4-3.4-4.3-2.8 3.2z"/></svg>
+            Сколько недель выпадает
+            <span class="small" id="missed-value" aria-hidden="true"></span>
+          </label>
+          <input id="missed" type="range" min="0" max="4" step="1" value="2">
+        </div>
+        <button type="submit">Пересчитать</button>
+      </form>
+    </section>
+    <section class="card result" id="result" aria-labelledby="result-title">
+      <h2 id="result-title">Расчёт</h2>
+      <dl class="metrics" id="metrics">
+        <div><dt>Недель до даты</dt><dd id="available"></dd></div>
+        <div><dt>Недель нужно</dt><dd id="needed"></dd></div>
+        <div><dt>Зазор</dt><dd id="gap"></dd></div>
+      </dl>
+      <div aria-live="polite">
+        <p class="status" id="status"></p>
+        <p class="small" id="recommendation"></p>
+      </div>
+      <div class="progress" id="progress">
+        <div class="weeks" id="weeks" aria-hidden="true"></div>
+        <p class="small" id="progress-text"></p>
+      </div>
+    </section>
+  </main>
+  <script>
+    'use strict';
+
+    const storageKey = 'goal_planner_v1';
+    const dayMs = 86400000;
+    const get = id => document.getElementById(id);
+    const form = get('planner');
+    const date = get('date');
+    const period = get('period');
+    const missed = get('missed');
+    const result = get('result');
+    const status = get('status');
+    const weeks = get('weeks');
+    const numberFields = ['target', 'existing', 'rate'].map(get);
+    const units = { money: '₽', time: 'ч', units: 'ед.' };
+    const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+
+    function text(element, value) {
+      if (element.textContent !== value) element.textContent = value;
+    }
+
+    function today() {
+      const now = new Date();
+      return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function sampleDate() {
+      const future = new Date(today());
+      const day = future.getUTCDate();
+      future.setUTCDate(1);
+      future.setUTCMonth(future.getUTCMonth() + 8);
+      const monthEnd = new Date(future);
+      monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1, 0);
+      future.setUTCDate(Math.min(day, monthEnd.getUTCDate()));
+      return future.getTime();
+    }
+
+    function restore() {
+      date.valueAsNumber = sampleDate();
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (!saved) return;
+        for (const field of numberFields) {
+          const value = saved[field.id];
+          if (value === null || Number.isFinite(value)) field.value = value ?? '';
+        }
+        if (saved.date === null) date.value = '';
+        if (Number.isFinite(saved.date)) date.valueAsNumber = saved.date;
+        if (Object.hasOwn(units, saved.resource)) form.elements.resource.value = saved.resource;
+        if (saved.period === 1) period.value = '1';
+        if (Number.isInteger(saved.missed) && saved.missed >= 0 && saved.missed <= 4) {
+          missed.value = saved.missed;
+        }
+      } catch {
+        // Расчёт работает в браузерах, где хранилище для локальных файлов отключено.
+      }
+    }
+
+    function save() {
+      const values = Object.fromEntries(numberFields.map(field => [field.id, field.valueAsNumber]));
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({
+          ...values, date: date.valueAsNumber, resource: form.elements.resource.value,
+          period: Number(period.value), missed: missed.valueAsNumber
+        }));
+      } catch {
+        // Ограничения хранилища не влияют на расчёт.
+      }
+    }
+
+    function setResult(state, message, recommendation = '') {
+      const becameShort = result.dataset.state === 'ok' && state === 'short';
+      result.dataset.state = state;
+      if (becameShort) status.classList.add('shift');
+      if (state !== 'short') status.classList.remove('shift');
+      text(status, message);
+      text(get('recommendation'), recommendation);
+      get('metrics').hidden = get('progress').hidden = !['ok', 'short'].includes(state);
+    }
+
+    function renderWeeks(completed, total, percent) {
+      // Ограничиваем размер разметки для целей на тысячи лет и дольше.
+      const showCells = total <= 10000;
+      const count = showCells ? total : 0;
+      while (weeks.childElementCount > count) weeks.lastElementChild.remove();
+      const added = document.createDocumentFragment();
+      for (let index = weeks.childElementCount; index < count; index++) {
+        const cell = document.createElement('div');
+        cell.className = 'week';
+        cell.append(document.createElement('div'));
+        added.append(cell);
+      }
+      weeks.append(added);
+      for (let index = 0; index < count; index++) {
+        weeks.children[index].classList.toggle('done', index < completed);
+      }
+      const endsInOne = total % 10 === 1 && total % 100 !== 11;
+      const unit = endsInOne ? 'недели' : 'недель';
+      text(get('progress-text'), `Сейчас на ${number.format(completed)} из ${number.format(total)} ${unit}, ${percent}%`);
+      weeks.hidden = !showCells;
+    }
+
+    function weekWord(count) {
+      if (!Number.isInteger(count)) return 'недели';
+      const last = count % 10;
+      const lastTwo = count % 100;
+      if (lastTwo >= 11 && lastTwo <= 14) return 'недель';
+      if (last === 1) return 'неделя';
+      return last >= 2 && last <= 4 ? 'недели' : 'недель';
+    }
+
+    function calculate() {
+      const unit = units[form.elements.resource.value];
+      const [target, existing, rate] = numberFields.map(field => field.valueAsNumber);
+      const monthly = period.value === '1';
+      const weekly = monthly ? rate / 4.33 : rate;
+      const disruptions = missed.valueAsNumber;
+      const factorTenths = 10 + disruptions;
+      const daysLeft = (date.valueAsNumber - today()) / dayMs;
+      const available = Math.floor(daysLeft / 7);
+      const valid = value => Number.isFinite(value) && value > 0;
+
+      for (const field of numberFields) {
+        text(get(`${field.id}-unit`), unit);
+        text(get(`${field.id}-note`), valid(field.valueAsNumber) ? '' : 'введи число');
+      }
+      if (monthly && valid(rate)) text(get('rate-note'), `≈ ${number.format(weekly)} ${unit} в неделю`);
+      text(get('date-note'), date.value ? '' : 'введи дату');
+      text(get('missed-value'), `${disruptions} из 10`);
+      missed.setAttribute('aria-valuetext', `${disruptions} из 10`);
+
+      if (daysLeft < 0) {
+        setResult('expired', 'Срок прошёл');
+        return;
+      }
+      if (!date.value || ![target, existing, weekly].every(valid)) {
+        setResult('incomplete', '');
+        return;
+      }
+
+      const remaining = Math.max(0, target - existing);
+      const baseWeeks = Math.ceil(remaining / weekly);
+      const needed = baseWeeks * factorTenths / 10;
+      const gap = available - needed;
+      const completed = Math.floor(Math.min(existing, target) / weekly * factorTenths / 10);
+      const total = Math.max(1, completed + Math.ceil(needed));
+      if (!Number.isFinite(total)) {
+        setResult('incomplete', 'Числа слишком велики для расчёта');
+        return;
+      }
+      const done = remaining === 0 ? total : completed;
+      const distance = number.format(Math.abs(gap));
+      text(get('available'), number.format(available));
+      text(get('needed'), number.format(needed));
+      text(get('gap'), `${gap > 0 ? '+' : gap < 0 ? '−' : ''}${distance}`);
+      renderWeeks(done, total, Math.round(done / total * 100));
+
+      if (gap < 0) {
+        let advice = 'До срока нет полной недели.';
+        if (available > 0) {
+          const baseRate = Math.ceil(remaining / available);
+          // Допустимо столько целых рабочих недель, сколько помещается с учётом срывов.
+          const workable = Math.floor(available * 10 / factorTenths);
+          advice = `Норма без срывов — ${number.format(baseRate)} ${unit} в неделю.`;
+          if (workable > 0 && disruptions > 0) {
+            const adjustedRate = Math.ceil(remaining / workable);
+            advice += ` С учётом срывов — ${number.format(adjustedRate)} ${unit} в неделю.`;
+          } else if (disruptions === 0) {
+            advice = `Чтобы успеть, поставь ${number.format(baseRate)} ${unit} в неделю.`;
+          } else {
+            advice += ' При таком числе срывов до срока не помещается даже одна рабочая неделя.';
+          }
+        }
+        setResult('short', `Не хватает: ${distance} ${weekWord(Math.abs(gap))}`, advice);
+      } else {
+        const message = remaining === 0 ? 'Цель уже достигнута' : gap === 0
+          ? 'Хватает ровно до срока'
+          : `Хватает, запас — ${distance} ${weekWord(gap)}`;
+        setResult('ok', message);
+      }
+    }
+
+    function update() {
+      calculate();
+      save();
+    }
+
+    form.addEventListener('input', update);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      update();
+    });
+    restore();
+    calculate();
+  </script>
+</body>
+</html>
+<!-- Считаются недели до срока, зазор, недельная норма и прогресс.
+     Сегодня берётся из локальной даты браузера в today().
+     Срывы учитываются в calculate() через множитель 1 + срыв / 10. -->
